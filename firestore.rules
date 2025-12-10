@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Check if user is admin
+    function isAdmin() {
+      return request.auth != null && get(/databases/$(database)/documents/teams/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Allow users to read and write their own team data
+    // The document ID must match the usage user's UID
+    match /teams/{userId} {
+      allow read: if (request.auth != null && request.auth.uid == userId) || isAdmin();
+      allow write: if request.auth != null && request.auth.uid == userId;
+      
+      // Recursively match subcollections (like 'players')
+      match /{document=**} {
+        allow read: if (request.auth != null && request.auth.uid == userId) || isAdmin();
+        allow write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+  }
+}
